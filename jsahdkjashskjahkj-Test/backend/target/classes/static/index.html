@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <!-- 引入SheetJS库用于Excel导出 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>信息科任务管理系统</title>
+    
+    <!-- 钉钉JSAPI -->
+    <script src="https://g.alicdn.com/dingding/dingtalk-jsapi/2.14.1/dingtalk.open.js"></script>
+    
+    <!-- 样式文件 -->
+    <link rel="stylesheet" href="css/styles.css">
+    
+    <!-- 移动端适配 -->
+    <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <div class="logo">
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                    </svg>
+                    <span class="logo-text">信息科任务管理系统</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <span class="current-date" id="currentDate"></span>
+                <div class="user-info" id="userInfo">
+                    <span class="user-name" id="userName">科长</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <main class="main-content">
+        <!-- 页面容器 -->
+        <div id="pageContainer" class="page-container">
+            
+            <!-- 本周任务页面 -->
+            <div id="pageCurrentWeek" class="page active">
+                <div class="page-header">
+                    <div class="page-title-section">
+                        <h1 class="page-title">
+                            <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
+                            </svg>
+                            本周任务
+                        </h1>
+                        <div class="date-range" id="currentWeekRange">2025/05/01 - 2025/06/09</div>
+                    </div>
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="showNewTaskPage()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                            </svg>
+                            新建本周任务
+                        </button>
+                        <button class="btn btn-sm" onclick="showPrevWeekPage()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/>
+                            </svg>
+                            查看上周任务
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 视图切换标签 -->
+                <div class="view-tabs">
+                    <div class="tab-buttons">
+                        <button class="tab-button active" data-view="gantt" onclick="switchView('gantt')">
+                            <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+                            </svg>
+                            甘特图
+                        </button>
+                        <button class="tab-button" data-view="list" onclick="switchView('list')">
+                            <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
+                            </svg>
+                            列表
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 甘特图视图 -->
+                <div id="ganttView" class="view-content active">
+                    <div class="gantt-controls">
+                        <div class="gantt-filters">
+                            <select class="filter-select" id="taskFilter" onchange="filterTasks()">
+                                <option value="all">显示所有任务</option>
+                                <option value="in-progress">仅显示进行中任务</option>
+                                <option value="completed">仅显示已完成任务</option>
+                                <option value="not-normal">隐藏已过期任务</option>
+                                <option value="priority-high">优先级：高</option>
+                                <option value="priority-medium">优先级：中</option>
+                                <option value="priority-low">优先级：低</option>
+                                <option value="priority-urgent">优先级：紧急</option>
+                            </select>
+                            <span class="task-count">共 <span id="taskCount">0</span> 个任务</span>
+                        </div>
+
+                        <!-- 日期范围选择器 -->
+                        <div class="date-range-section">
+                            <div class="date-range-picker">
+                                <label>开始日期：</label>
+                                <input type="date" id="ganttStartDate" />
+
+                                <label>结束日期：</label>
+                                <input type="date" id="ganttEndDate" />
+
+                                <button class="btn btn-primary" onclick="searchGanttTasks()">
+                                    🔍 查询
+                                </button>
+                            </div>
+
+                            <div class="quick-filters">
+                                <button class="btn btn-sm" onclick="setGanttQuickDateRange(7)">最近7天</button>
+                                <button class="btn btn-sm" onclick="setGanttQuickDateRange(30)">最近30天</button>
+                                <button class="btn btn-sm" onclick="setGanttQuickDateRange(90)">最近3个月</button>
+                            </div>
+                        </div>
+
+                        <div class="date-navigation">
+                            <button class="nav-btn" onclick="navigateWeek(-1)">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                                </svg>
+                                上一周
+                            </button>
+                            <button class="nav-btn" onclick="navigateWeek(1)">
+                                下一周
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 甘特图容器 -->
+                    <div class="gantt-container">
+                        <!-- 固定左侧任务名称列 -->
+                        <div class="gantt-fixed-column">
+                            <div class="gantt-fixed-header">任务名称</div>
+                            <div class="gantt-fixed-task-list" id="ganttTaskNamesList">
+                                <!-- 任务名称列表将通过JavaScript动态生成 -->
+                            </div>
+                        </div>
+
+                        <!-- 可滚动的甘特图内容区 -->
+                        <div class="gantt-scrollable-area">
+                            <div class="gantt-header">
+                                <div class="gantt-timeline-header" id="ganttTimelineHeader">
+                                    <!-- 日期头部将通过JavaScript动态生成 -->
+                                </div>
+                            </div>
+                            <div class="gantt-body" id="ganttBody">
+                                <!-- 甘特图内容将通过JavaScript动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 图例 -->
+                    <div class="gantt-legend">
+                        <div class="legend-item">
+                            <span class="legend-color status-not-started"></span>
+                            <span class="legend-text">未开始</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color status-in-progress"></span>
+                            <span class="legend-text">进行中</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color status-completed"></span>
+                            <span class="legend-text">已完成</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color status-not-normal"></span>
+                            <span class="legend-text">未正常进行</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 列表视图 -->
+                <div id="listView" class="view-content">
+                    <div class="gantt-controls">
+                        <div class="gantt-filters">
+                            <select class="filter-select" id="listFilter" onchange="filterTasks()">
+                                <option value="all">显示所有任务</option>
+                                <option value="in-progress">仅显示进行中任务</option>
+                                <option value="completed">仅显示已完成任务</option>
+                                <option value="not-normal">隐藏已过期任务</option>
+                                <option value="priority-high">优先级：高</option>
+                                <option value="priority-medium">优先级：中</option>
+                                <option value="priority-low">优先级：低</option>
+                                <option value="priority-urgent">优先级：紧急</option>
+                            </select>
+                            <span class="task-count">共 <span id="listTaskCount">0</span> 个任务</span>
+                        </div>
+
+                        <!-- 日期范围选择器 -->
+                        <div class="date-range-section">
+                            <div class="date-range-picker">
+                                <label>开始日期：</label>
+                                <input type="date" id="listStartDate" />
+
+                                <label>结束日期：</label>
+                                <input type="date" id="listEndDate" />
+
+                                <button class="btn btn-primary" onclick="searchListTasks()">
+                                    🔍 查询
+                                </button>
+                            </div>
+
+                            <div class="quick-filters">
+                                <button class="btn btn-sm" onclick="setListQuickDateRange(7)">最近7天</button>
+                                <button class="btn btn-sm" onclick="setListQuickDateRange(30)">最近30天</button>
+                                <button class="btn btn-sm" onclick="setListQuickDateRange(90)">最近3个月</button>
+                            </div>
+                        </div>
+
+                        <div class="date-navigation">
+                            <button class="nav-btn" onclick="navigateListWeek(-1)">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                                </svg>
+                                上一周
+                            </button>
+                            <button class="nav-btn" onclick="navigateListWeek(1)">
+                                下一周
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="task-table">
+                            <thead>
+                                <tr>
+                                    <th>任务内容</th>
+                                    <th>负责人</th>
+                                    <th>计划完成时间</th>
+                                    <th>状态</th>
+                                    <th>进度</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="taskTableBody">
+                                <!-- 任务列表将通过JavaScript动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史任务页面 -->
+            <div id="pageHistory" class="page">
+                <div class="page-header">
+                    <div class="page-title-section">
+                        <button class="back-btn" onclick="showCurrentWeekPage()">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                            </svg>
+                        </button>
+                        <h1 class="page-title">
+                            <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/>
+                            </svg>
+                            历史任务记录
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- 日期筛选 -->
+                <div class="history-filters">
+                    <div class="date-range-picker">
+                        <div class="date-input-group">
+                            <label>开始日期</label>
+                            <input type="date" id="historyStartDate" class="date-input">
+                        </div>
+                        <div class="date-separator">至</div>
+                        <div class="date-input-group">
+                            <label>结束日期</label>
+                            <input type="date" id="historyEndDate" class="date-input">
+                        </div>
+                        <button class="btn btn-primary" onclick="searchHistoryTasks()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                            </svg>
+                            查询
+                        </button>
+                        <button class="btn btn-success ml-2" onclick="exportHistoryTasksToExcel()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                            </svg>
+                            导出Excel
+                        </button>
+                    </div>
+                    <div class="quick-filters">
+                        <button class="quick-filter-btn" onclick="setQuickDateRange(7)">最近7天</button>
+                        <button class="quick-filter-btn" onclick="setQuickDateRange(30)">最近30天</button>
+                        <button class="quick-filter-btn" onclick="setQuickDateRange(90)">最近3个月</button>
+                        <button class="quick-filter-btn" onclick="setQuickDateRange(180)">最近6个月</button>
+                    </div>
+                </div>
+
+                <!-- 历史任务列表 -->
+                <div class="history-results">
+                    <div class="results-header">
+                        <span class="results-title">查询结果</span>
+                        <span class="results-count">共找到 <span id="historyTaskCount">0</span> 条记录</span>
+                    </div>
+                    <div class="table-container">
+                        <table class="task-table">
+                            <thead>
+                                <tr>
+                                    <th>任务内容</th>
+                                    <th>负责人</th>
+                                    <th>计划完成时间</th>
+                                    <th>实际完成时间</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTaskTableBody">
+                                <!-- 历史任务列表将通过JavaScript动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 新建任务页面 -->
+            <div id="pageNewTask" class="page">
+                <div class="page-header">
+                    <div class="page-title-section">
+                        <button class="back-btn" onclick="showCurrentWeekPage()">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                            </svg>
+                        </button>
+                        <h1 class="page-title">
+                            <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                            </svg>
+                            新建本周任务
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- 新建任务表单 -->
+                <div class="form-container">
+                    <form id="newTaskForm" class="task-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="taskTitle">任务内容 *</label>
+                                <input type="text" id="taskTitle" name="title" class="form-input" placeholder="请输入任务内容" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="taskAssignee">负责人 *</label>
+                                <select id="taskAssignee" name="assigneeId" class="form-input" required>
+                                    <option value="">请选择负责人</option>
+                                    <option value="1">张三</option>
+                                    <option value="2">李四</option>
+                                    <option value="3">王五</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="taskPriority">优先级</label>
+                                <select id="taskPriority" name="priority" class="form-input">
+                                    <option value="medium">中等</option>
+                                    <option value="low">低</option>
+                                    <option value="high">高</option>
+                                    <option value="urgent">紧急</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="taskStartDate">开始日期 *</label>
+                                <input type="date" id="taskStartDate" name="startDate" class="form-input" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="taskEndDate">结束日期 *</label>
+                                <input type="date" id="taskEndDate" name="endDate" class="form-input" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group full-width">
+                                <label for="taskDescription">任务描述</label>
+                                <textarea id="taskDescription" name="description" class="form-input" rows="4" placeholder="请输入任务详细描述"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-secondary" onclick="showCurrentWeekPage()">取消</button>
+                            <button type="submit" class="btn btn-primary">创建任务</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 消息通知页面 -->
+            <div id="pageNotifications" class="page">
+                <div class="page-header">
+                    <div class="page-title-section">
+                        <h1 class="page-title">
+                            <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                            </svg>
+                            消息通知
+                        </h1>
+                    </div>
+                    <!-- 添加操作按钮 -->
+                    <div class="page-actions">
+                        <button class="btn btn-primary" onclick="app.markAllAsRead()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                            </svg>
+                            全部标记为已读
+                        </button>
+                        <button class="btn btn-danger" onclick="app.deleteAllRead()">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                            </svg>
+                            删除所有已读
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 修改通知列表容器 -->
+                <div class="table-container">
+                    <div id="notificationsContainer" class="notifications-container">
+                        <!-- 通知内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 上周任务页面 -->
+            <div id="pagePrevWeek" class="page">
+                <div class="page-header">
+                    <div class="page-title-section">
+                        <button class="back-btn" onclick="showCurrentWeekPage()">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                            </svg>
+                        </button>
+                        <div class="title-content">
+                            <h1 class="page-title">
+                                <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/>
+                                </svg>
+                                上周任务回顾
+                            </h1>
+                            <div class="page-subtitle" id="prevWeekDateRange">
+                                <!-- 日期范围将通过JavaScript设置 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 统计卡片 -->
+                    <div class="stats-container">
+                        <!-- 任务完成情况饼图 -->
+                        <div class="chart-container">
+                            <canvas id="taskCompletionChart" width="200" height="200"></canvas>
+                            <div class="chart-legend" id="chartLegend"></div>
+                        </div>
+                        
+                        <div class="stats-cards">
+                            <div class="stat-card">
+                                <div class="stat-icon completed">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                                    </svg>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="prevWeekCompletedCount">0</div>
+                                    <div class="stat-label">已完成</div>
+                                </div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="stat-icon total">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                                    </svg>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="prevWeekTotalCount">0</div>
+                                    <div class="stat-label">总任务</div>
+                                </div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="stat-icon progress">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                                    </svg>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="prevWeekAvgProgress">0%</div>
+                                    <div class="stat-label">平均进度</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="weekly-summary-container">
+                    <div id="weeklySummary" class="weekly-summary">
+                        <!-- 周报内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 上周任务列表 -->
+                <div class="task-list-container">
+                    <!-- 任务列表头部 -->
+                    <div class="list-header">
+                        <h2 class="list-title">
+                            <svg class="list-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                            任务详情
+                        </h2>
+                        <div class="task-count-badge" id="prevWeekTaskCount">0 个任务</div>
+                    </div>
+
+                    <div class="task-table-wrapper">
+                        <table class="task-table">
+                            <thead>
+                                <tr>
+                                    <th>任务内容</th>
+                                    <th>负责人</th>
+                                    <th>计划完成</th>
+                                    <th>状态</th>
+                                    <th>进度</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="prevWeekTaskTableBody">
+                                <tr>
+
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+
+        </div>
+    </main>
+
+    <!-- 底部导航 -->
+    <footer class="footer">
+        <div class="footer-nav">
+            <a href="#" class="nav-link active" onclick="showCurrentWeekPage()">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                主页
+            </a>
+            <a href="#" class="nav-link" onclick="showHistoryPage()">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/>
+                </svg>
+                历史任务
+            </a>
+            <a href="#" class="nav-link" onclick="showNotificationsPage()">
+                <div class="nav-icon-container">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                    </svg>
+                    <span id="unreadBadge" class="notification-badge">0</span>
+                </div>
+                消息通知
+            </a>
+        </div>
+        <div class="footer-info">
+            <span>&copy; 2025 信息科任务管理系统 | 版本 1.2.0</span>
+        </div>
+    </footer>
+
+    <!-- 加载提示 -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">加载中...</div>
+    </div>
+
+    <!-- JavaScript文件 -->
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/gantt.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
